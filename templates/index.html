@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Perceptro Chat</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11/styles/github-dark-dimmed.min.css">
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11/highlight.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0f0f1a;
+    color: #e0e0e0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Header */
+  header {
+    padding: 14px 24px;
+    background: #161625;
+    border-bottom: 1px solid #2a2a40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header .title {
+    font-size: 17px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #7c5cff, #e94560);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header .subtitle { font-size: 11px; color: #666; }
+  .header-controls { display: flex; align-items: center; gap: 12px; }
+
+  /* Think toggle */
+  .think-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .think-toggle .label { font-size: 12px; color: #888; user-select: none; }
+  .think-toggle .switch {
+    width: 36px; height: 20px; background: #2a2a40; border-radius: 10px;
+    position: relative; transition: background 0.2s;
+  }
+  .think-toggle .switch::after {
+    content: ''; width: 16px; height: 16px; background: #666; border-radius: 50%;
+    position: absolute; top: 2px; left: 2px; transition: transform 0.2s, background 0.2s;
+  }
+  .think-toggle.active .switch { background: #7c5cff; }
+  .think-toggle.active .switch::after { transform: translateX(16px); background: #fff; }
+  .think-toggle.active .label { color: #7c5cff; }
+
+  /* Clear button */
+  #clear-btn {
+    padding: 6px 14px; background: transparent; border: 1px solid #2a2a40;
+    border-radius: 8px; color: #888; font-size: 13px; cursor: pointer;
+  }
+  #clear-btn:hover { border-color: #e94560; color: #e94560; }
+
+  /* Chat area */
+  #chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Welcome */
+  #welcome {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; flex: 1; gap: 12px; opacity: 0.5;
+    padding: 40px; text-align: center;
+  }
+  #welcome .icon { font-size: 48px; }
+  #welcome .text { font-size: 15px; color: #888; }
+
+  /* Messages */
+  .msg {
+    max-width: 75%; padding: 10px 16px; border-radius: 18px;
+    line-height: 1.6; word-wrap: break-word; font-size: 14px;
+    animation: fadeIn 0.2s ease-out;
+  }
+  .msg.user {
+    align-self: flex-end; white-space: pre-wrap;
+    background: linear-gradient(135deg, #3a2d6e, #1e1650);
+    border: 1px solid #4a3d8e; border-bottom-right-radius: 4px; color: #ddd;
+  }
+  .msg.assistant {
+    align-self: flex-start; background: #1a1a2e;
+    border: 1px solid #2a2a40; border-bottom-left-radius: 4px;
+  }
+  .msg.assistant.streaming {
+    border-color: #7c5cff; box-shadow: 0 0 12px rgba(124, 92, 255, 0.1);
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Markdown in assistant messages */
+  .msg.assistant h1, .msg.assistant h2, .msg.assistant h3 { margin: 12px 0 6px; color: #ccc; }
+  .msg.assistant h1 { font-size: 1.3em; }
+  .msg.assistant h2 { font-size: 1.15em; }
+  .msg.assistant h3 { font-size: 1.05em; }
+  .msg.assistant p { margin: 6px 0; }
+  .msg.assistant ul, .msg.assistant ol { margin: 6px 0; padding-left: 20px; }
+  .msg.assistant li { margin: 3px 0; }
+  .msg.assistant strong { color: #f0f0f0; }
+  .msg.assistant hr { border: none; border-top: 1px solid #2a2a40; margin: 12px 0; }
+  .msg.assistant a { color: #7c5cff; }
+  .msg.assistant blockquote { border-left: 3px solid #7c5cff; margin: 8px 0; padding: 4px 12px; color: #aaa; }
+  .msg.assistant code {
+    background: #0d0d18; padding: 2px 6px; border-radius: 4px;
+    font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.9em;
+  }
+  .msg.assistant pre {
+    background: #0d0d18; border: 1px solid #2a2a40; border-radius: 8px;
+    padding: 12px; margin: 8px 0; overflow-x: auto;
+  }
+  .msg.assistant pre code { background: none; padding: 0; font-size: 0.85em; }
+  .msg.assistant table { border-collapse: collapse; margin: 8px 0; }
+  .msg.assistant th, .msg.assistant td { border: 1px solid #2a2a40; padding: 6px 10px; }
+  .msg.assistant th { background: #161625; }
+
+  /* Thinking block */
+  .thinking-block { margin-bottom: 10px; border: 1px solid #2a2a40; border-radius: 10px; overflow: hidden; background: #12121f; }
+  .thinking-toggle {
+    display: flex; align-items: center; gap: 6px; padding: 8px 12px;
+    background: #161625; border: none; color: #888; font-size: 12px;
+    cursor: pointer; width: 100%; text-align: left; font-family: inherit;
+  }
+  .thinking-toggle .arrow { display: inline-block; transition: transform 0.2s; font-size: 10px; }
+  .thinking-toggle.open .arrow { transform: rotate(90deg); }
+  .thinking-content {
+    display: none; padding: 10px 12px; font-size: 13px; color: #999;
+    line-height: 1.5; border-top: 1px solid #2a2a40; max-height: 300px; overflow-y: auto;
+  }
+  .thinking-content.show { display: block; }
+  .thinking-label { display: inline-flex; align-items: center; gap: 4px; }
+  .thinking-label .dot { width: 6px; height: 6px; background: #e9a045; border-radius: 50%; }
+  .thinking-label .dot.active { animation: pulse 1s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+  /* Typing indicator */
+  .typing-indicator { display: inline-flex; gap: 4px; padding: 4px 0; }
+  .typing-indicator span { width: 6px; height: 6px; background: #7c5cff; border-radius: 50%; animation: bounce 1.2s infinite; }
+  .typing-indicator span:nth-child(2) { animation-delay: 0.15s; }
+  .typing-indicator span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-6px); opacity: 1; } }
+
+  /* Input area */
+  #input-area {
+    display: flex; padding: 12px 24px 16px; background: #161625;
+    border-top: 1px solid #2a2a40; gap: 10px; align-items: flex-end;
+  }
+  #input {
+    flex: 1; padding: 10px 16px; border: 1px solid #2a2a40; border-radius: 14px;
+    background: #0f0f1a; color: #e0e0e0; font-size: 15px; font-family: inherit;
+    outline: none; resize: none; max-height: 140px; min-height: 42px;
+  }
+  #input::placeholder { color: #555; }
+  #input:focus { border-color: #7c5cff; }
+  #send, #stop {
+    width: 42px; height: 42px; border: none; border-radius: 12px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  #send { background: linear-gradient(135deg, #7c5cff, #e94560); }
+  #send:disabled { opacity: 0.35; cursor: not-allowed; }
+  #send svg, #stop svg { width: 20px; height: 20px; fill: white; }
+  #stop { background: #e94560; display: none; }
+
+  .hint { text-align: center; font-size: 11px; color: #444; padding: 4px 24px 10px; background: #161625; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="title">Perceptro Chat</div>
+    <div class="subtitle">powered by {{ model_name }}</div>
+  </div>
+  <div class="header-controls">
+    <div id="think-toggle" class="think-toggle" title="Toggle thinking mode">
+      <span class="label">Think</span>
+      <div class="switch"></div>
+    </div>
+    <button id="clear-btn">Clear</button>
+  </div>
+</header>
+
+<div id="chat">
+  <div id="welcome">
+    <div class="icon">&#x2728;</div>
+    <div class="text">Send a message to start chatting with Perceptro</div>
+  </div>
+</div>
+
+<div id="input-area">
+  <textarea id="input" rows="1" placeholder="Message Perceptro..." autofocus></textarea>
+  <button id="send"><svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg></button>
+  <button id="stop" title="Stop generating"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+</div>
+<div class="hint">Enter to send &middot; Shift+Enter for new line</div>
+
+<script>
+marked.setOptions({
+  highlight: function(code, lang) {
+    if (lang && hljs.getLanguage(lang)) return hljs.highlight(code, { language: lang }).value;
+    return hljs.highlightAuto(code).value;
+  },
+  breaks: true,
+  gfm: true,
+});
+
+const chatEl = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+const stopBtn = document.getElementById('stop');
+const clearBtn = document.getElementById('clear-btn');
+const thinkToggle = document.getElementById('think-toggle');
+const messages = [];
+let abortController = null;
+let thinkEnabled = false;
+let autoScroll = true;
+
+thinkToggle.addEventListener('click', () => {
+  thinkEnabled = !thinkEnabled;
+  thinkToggle.classList.toggle('active', thinkEnabled);
+});
+
+function renderMarkdown(text) {
+  // Replace $$...$$ (display math) with rendered KaTeX
+  text = text.replace(/\$\$([\s\S]*?)\$\$/g, (_, tex) => {
+    try { return katex.renderToString(tex.trim(), { displayMode: true, throwOnError: false }); }
+    catch { return _; }
+  });
+  // Replace $...$ (inline math) — avoid matching $$ or currency like $100
+  text = text.replace(/(?<!\$)\$(?!\$)(.+?)(?<!\$)\$(?!\$)/g, (_, tex) => {
+    try { return katex.renderToString(tex.trim(), { displayMode: false, throwOnError: false }); }
+    catch { return _; }
+  });
+  return marked.parse(text);
+}
+
+// Wheel up or touch = disable auto-scroll immediately
+chatEl.addEventListener('wheel', (e) => {
+  if (e.deltaY < 0) autoScroll = false;  // only scrolling UP disables
+}, { passive: true });
+chatEl.addEventListener('touchstart', (e) => {
+  this._touchY = e.touches[0].clientY;
+}, { passive: true });
+chatEl.addEventListener('touchmove', (e) => {
+  if (e.touches[0].clientY > this._touchY) autoScroll = false;  // swiping DOWN (scroll up)
+}, { passive: true });
+
+function scrollChat() {
+  if (!autoScroll) return;
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+// Re-enable when user has stopped scrolling and is near bottom
+let scrollTimer = null;
+chatEl.addEventListener('scroll', () => {
+  if (autoScroll) return;  // don't interfere if already on
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => {
+    const distFromBottom = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight;
+    if (distFromBottom < 50) autoScroll = true;
+  }, 200);
+}, { passive: true });
+
+
+function addMessage(role, content) {
+  const welcome = document.getElementById('welcome');
+  if (welcome) welcome.remove();
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  if (role === 'assistant' && !content) {
+    div.classList.add('streaming');
+    div.innerHTML = '<div class="typing-indicator"><span></span><span></span><span></span></div>';
+  } else {
+    div.textContent = content;
+  }
+  chatEl.appendChild(div);
+  scrollChat();
+  return div;
+}
+
+function clearChat() {
+  messages.length = 0;
+  chatEl.innerHTML = '<div id="welcome"><div class="icon">&#x2728;</div><div class="text">Send a message to start chatting with Perceptro</div></div>';
+  autoScroll = true;
+  input.focus();
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  sendBtn.style.display = 'none';
+  stopBtn.style.display = 'flex';
+  abortController = new AbortController();
+  autoScroll = true;
+
+  messages.push({ role: 'user', content: text });
+  addMessage('user', text);
+
+  const assistantDiv = addMessage('assistant', '');
+  let full = '';
+  let thinkingFull = '';
+  let thinkingBlock = null;
+  let thinkingContent = null;
+  let thinkingDot = null;
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages, think: thinkEnabled }),
+      signal: abortController.signal,
+    });
+
+    if (!res.ok) throw new Error(`Server error (${res.status})`);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let firstChunk = true;
+    let isThinking = false;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const payload = line.slice(6);
+        if (payload === '[DONE]') break;
+        try {
+          const data = JSON.parse(payload);
+
+          if (data.thinking) {
+            if (firstChunk) { assistantDiv.innerHTML = ''; firstChunk = false; }
+            if (!thinkingBlock) {
+              isThinking = true;
+              thinkingBlock = document.createElement('div');
+              thinkingBlock.className = 'thinking-block';
+              const toggle = document.createElement('button');
+              toggle.className = 'thinking-toggle open';
+              toggle.innerHTML = '<span class="arrow">&#9654;</span><span class="thinking-label"><span class="dot active"></span> Thinking...</span>';
+              toggle.onclick = () => { toggle.classList.toggle('open'); thinkingContent.classList.toggle('show'); };
+              thinkingContent = document.createElement('div');
+              thinkingContent.className = 'thinking-content show';
+              thinkingBlock.appendChild(toggle);
+              thinkingBlock.appendChild(thinkingContent);
+              assistantDiv.appendChild(thinkingBlock);
+              thinkingDot = toggle.querySelector('.dot');
+            }
+            thinkingFull += data.thinking;
+            thinkingContent.innerHTML = renderMarkdown(thinkingFull);
+            thinkingContent.scrollTop = thinkingContent.scrollHeight;
+            scrollChat();
+          }
+
+          if (data.content) {
+            if (firstChunk) { assistantDiv.innerHTML = ''; firstChunk = false; }
+            if (isThinking) {
+              isThinking = false;
+              if (thinkingDot) thinkingDot.classList.remove('active');
+              const label = thinkingBlock.querySelector('.thinking-label');
+              label.innerHTML = '<span class="dot"></span> Thought for a moment';
+              thinkingBlock.querySelector('.thinking-toggle').classList.remove('open');
+              thinkingContent.classList.remove('show');
+            }
+            full += data.content;
+            let contentDiv = assistantDiv.querySelector('.response-content');
+            if (!contentDiv) {
+              contentDiv = document.createElement('div');
+              contentDiv.className = 'response-content';
+              assistantDiv.appendChild(contentDiv);
+            }
+            contentDiv.innerHTML = renderMarkdown(full);
+            scrollChat();
+          }
+        } catch {}
+      }
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') {
+      full = 'Error: ' + err.message;
+      assistantDiv.innerHTML = renderMarkdown(full);
+    }
+  }
+
+  abortController = null;
+  assistantDiv.classList.remove('streaming');
+  if (thinkingBlock) {
+    if (thinkingDot) thinkingDot.classList.remove('active');
+    const label = thinkingBlock.querySelector('.thinking-label');
+    label.innerHTML = '<span class="dot"></span> Thought for a moment';
+    thinkingBlock.querySelector('.thinking-toggle').classList.remove('open');
+    thinkingContent.classList.remove('show');
+    let contentDiv = assistantDiv.querySelector('.response-content');
+    if (!contentDiv) {
+      contentDiv = document.createElement('div');
+      contentDiv.className = 'response-content';
+      assistantDiv.appendChild(contentDiv);
+    }
+    contentDiv.innerHTML = renderMarkdown(full);
+  } else {
+    assistantDiv.innerHTML = renderMarkdown(full);
+  }
+  messages.push({ role: 'assistant', content: full });
+  stopBtn.style.display = 'none';
+  sendBtn.style.display = 'flex';
+  input.focus();
+}
+
+clearBtn.addEventListener('click', clearChat);
+stopBtn.addEventListener('click', () => { if (abortController) abortController.abort(); });
+sendBtn.addEventListener('click', send);
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = input.scrollHeight + 'px';
+});
+</script>
+</body>
+</html>
