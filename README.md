@@ -1,10 +1,12 @@
 # Perceptro Chat
 
-A streaming AI chat interface powered by **Gemma4** (via Ollama), built with Django Ninja and exposed publicly through ngrok.
+A real-time streaming AI chat interface powered by any Ollama model, built with Django Ninja and exposed publicly through ngrok.
+
+The model is configurable via environment variable — just set `OLLAMA_MODEL` to use any model Ollama supports.
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
 ![Django](https://img.shields.io/badge/Django-6.0-green?logo=django&logoColor=white)
-![Ollama](https://img.shields.io/badge/Ollama-gemma4:e4b-orange)
+![Ollama](https://img.shields.io/badge/Ollama-any_model-orange)
 
 ---
 
@@ -12,7 +14,9 @@ A streaming AI chat interface powered by **Gemma4** (via Ollama), built with Dja
 
 - **Streaming responses** — tokens appear in real-time as the model generates them
 - **Markdown rendering** — headings, code blocks with syntax highlighting, tables, lists, and more
-- **Thinking blocks** — collapsible view of the model's reasoning process
+- **LaTeX math** — inline and display math via KaTeX
+- **Thinking blocks** — collapsible view of the model's reasoning process (toggleable)
+- **Stop generation** — cancel a response mid-stream
 - **Basic auth** — password-protected via environment variables to prevent unauthorized access
 - **ngrok tunnel** — one command to share publicly with a secure URL
 - **No database** — zero setup, conversation history lives in the browser
@@ -21,13 +25,13 @@ A streaming AI chat interface powered by **Gemma4** (via Ollama), built with Dja
 
 - [Python 3.12+](https://www.python.org/downloads/)
 - [Poetry](https://python-poetry.org/docs/#installation)
-- [Ollama](https://ollama.com/) running locally with the `gemma4:e4b` model
+- [Ollama](https://ollama.com/) running locally
 - [ngrok](https://ngrok.com/) (free account, authtoken configured)
 
 ### Quick Ollama setup
 
 ```bash
-ollama pull gemma4:e4b
+ollama pull <model-name>
 ollama serve
 ```
 
@@ -40,21 +44,28 @@ ngrok config add-authtoken YOUR_TOKEN
 ## Installation
 
 ```bash
-git clone <repo-url>
-cd perceptro-chat
+git clone https://github.com/whoishmk/chat-ollama-ngrok.git
+cd chat-ollama-ngrok
 poetry install
 ```
 
 ## Configuration
 
-Copy and edit the `.env` file to set your auth credentials:
+Copy `.env.example` to `.env` and edit:
+
+```bash
+cp .env.example .env
+```
 
 ```
-PERCEPTRO_USER=hasib
-PERCEPTRO_PASS=perceptro123
-```
+# Ollama
+OLLAMA_URL=http://localhost:11434/api/chat
+OLLAMA_MODEL=gemma4:e4b
 
-These protect the app behind HTTP Basic Auth when exposed via ngrok.
+# Basic Auth
+PERCEPTRO_USER=your_username
+PERCEPTRO_PASS=your_password
+```
 
 ## Running
 
@@ -94,31 +105,31 @@ Then open `http://localhost:8000` (local) or the ngrok URL (public).
 ## Project Structure
 
 ```
-perceptro-chat/
+chat-ollama-ngrok/
   manage.py              # Django entry point
   pyproject.toml         # Poetry dependencies
-  .env                   # Auth credentials (not committed)
+  .env.example           # Example config (copy to .env)
   chat_project/
     settings.py          # Django config (no database)
-    urls.py              # Route: / (frontend), /api/ (ninja)
+    urls.py              # Routes: / (frontend), /api/ (ninja)
   chat/
     api.py               # POST /api/chat — streams from Ollama
     middleware.py         # Basic auth middleware
     views.py             # Serves the frontend
   templates/
-    index.html           # Chat UI with markdown + thinking blocks
+    index.html           # Chat UI with markdown, math, thinking blocks
 ```
 
 ## Tech Stack
 
-| Layer     | Tech                          |
-|-----------|-------------------------------|
-| Backend   | Django 6, Django Ninja        |
-| AI Model  | Gemma4:e4b via Ollama         |
-| HTTP      | httpx (streaming)             |
-| Frontend  | Vanilla JS, marked.js, hljs  |
-| Tunnel    | ngrok                         |
-| Auth      | HTTP Basic Auth (middleware)  |
+| Layer     | Tech                                 |
+|-----------|--------------------------------------|
+| Backend   | Django 6, Django Ninja               |
+| AI Model  | Any Ollama model                     |
+| HTTP      | httpx (streaming)                    |
+| Frontend  | Vanilla JS, marked.js, hljs, KaTeX  |
+| Tunnel    | ngrok                                |
+| Auth      | HTTP Basic Auth (middleware)         |
 
 ## License
 
