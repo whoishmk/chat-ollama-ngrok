@@ -50,6 +50,8 @@ def stream_ollama(messages: list[dict], think: bool = True):
 
 @api.post("/chat")
 def chat(request, payload: ChatRequest):
+    from chat.ollama_manager import touch
+    touch()
     messages = [m.dict() for m in payload.messages]
     response = StreamingHttpResponse(
         stream_ollama(messages, think=payload.think),
